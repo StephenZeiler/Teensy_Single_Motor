@@ -8,22 +8,35 @@ const int stepPin   = 2;   // STEP -> driver
 const int dirPin    = 3;   // DIR  -> driver
 const int enablePin = 4;   // ENA  -> driver (adjust active level if needed)
 
-// Arduino -> Teensy trigger (HIGH = start move)
-const int triggerPin = 5;  // connect Arduino output to this pin
+// Uncomment later when you re-enable Arduino trigger
+// const int triggerPin = 5;  // Arduino output -> Teensy input
 
-// Optional Teensy -> Arduino "done" pulse (HIGH when finished)
-const int donePin = 6;     // optional; can omit if you don't need it
+// Optional Teensy -> Arduino "done" pulse (unused in this test, but kept)
+const int donePin = 6;
 
 // =====================
 // MOVE PARAMETERS
 // =====================
 const int TOTAL_STEPS = 200;
 
-// Keep these EXACT values/behavior
-int MIN_STEP_DELAY = 31;
-int MAX_STEP_DELAY = 616;
-int ACCEL_STEPS    = 46;
-int DECEL_STEPS    = 15;
+// --- 2× faster (half the delays) ---
+int MIN_STEP_DELAY = 16;   // was 31
+int MAX_STEP_DELAY = 308;  // was 616
+int ACCEL_STEPS    = 46;   // keep same (shape in steps stays identical)
+int DECEL_STEPS    = 15;   // keep same
+
+// --- If you literally meant 200% faster (=3× speed), use these instead ---
+// int MIN_STEP_DELAY = 10;   // 31/3 ≈ 10
+// int MAX_STEP_DELAY = 205;  // 616/3 ≈ 205
+// int ACCEL_STEPS    = 46;
+// int DECEL_STEPS    = 15;
+
+// =====================
+// TEST PAUSE BETWEEN MOVES
+// =====================
+const unsigned long TEST_PAUSE_US = 200000UL; // 0.2 seconds
+unsigned long testPauseStart = 0;
+bool waitingBetweenMoves = false;
 
 // =====================
 // MOTOR STATE
@@ -33,19 +46,15 @@ int stepsTaken = 0;
 bool isMoving = false;
 bool stepHigh = false;
 
-// Trigger edge detect
-bool lastTriggerState = LOW;
-
 // Optional done pulse settings
-const unsigned long DONE_PULSE_US = 2000; // 2ms pulse
+const unsigned long DONE_PULSE_US = 2000;
 bool donePulsing = false;
 unsigned long donePulseStart = 0;
 
 void startMove()
 {
-  // Set direction / enable however you want (fixed direction shown)
-  digitalWrite(enablePin, LOW);   // NOTE: change if your driver enable is active-high
-  digitalWrite(dirPin, LOW);      // fixed direction; change if needed
+  digitalWrite(enablePin, LOW); // change if your driver enable is active-high
+  digitalWrite(dirPin, LOW);    // fixed direction; change if needed
 
   isMoving = true;
   stepHigh = false;
@@ -59,13 +68,16 @@ void finishMove(unsigned long currentTime)
   stepsTaken = 0;
   stepHigh = false;
 
-  // Ensure STEP is low when idle
   digitalWrite(stepPin, LOW);
 
-  // Optional: pulse DONE high to Arduino
+  // Optional: DONE pulse (not required for this test)
   digitalWrite(donePin, HIGH);
   donePulsing = true;
   donePulseStart = currentTime;
+
+  // Begin the 0.2s pause before restarting
+  waitingBetweenMoves = true;
+  testPauseStart = currentTime;
 }
 
 void stepMotor()
@@ -76,7 +88,7 @@ void stepMotor()
   {
     unsigned long stepDelay;
 
-    // --- KEEP EXACT stepping math ---
+    // --- KEEP YOUR EXACT stepping math/shape ---
     if (stepsTaken < ACCEL_STEPS)
     {
       float progress = (float)stepsTaken / ACCEL_STEPS;
@@ -92,7 +104,7 @@ void stepMotor()
     }
 
     stepDelay = constrain(stepDelay, MIN_STEP_DELAY, MAX_STEP_DELAY);
-    // --- END KEEP EXACT ---
+    // --- END exact behavior ---
 
     if (currentTime - lastStepTime >= stepDelay)
     {
@@ -130,26 +142,37 @@ void setup()
   pinMode(dirPin, OUTPUT);
   pinMode(enablePin, OUTPUT);
 
-  pinMode(triggerPin, INPUT_PULLDOWN); // Teensy has pulldown available
+  // pinMode(triggerPin, INPUT_PULLDOWN); // later when you re-enable Arduino trigger
   pinMode(donePin, OUTPUT);
 
   digitalWrite(stepPin, LOW);
   digitalWrite(dirPin, LOW);
   digitalWrite(donePin, LOW);
 
-  // Disable or enable driver as desired while idle:
-  digitalWrite(enablePin, LOW); // change if needed
+  digitalWrite(enablePin, LOW); // enable driver (adjust if needed)
+
+  // Start immediately for testing
+  startMove();
 }
 
 void loop()
 {
-  // Detect rising edge from Arduino trigger
-  bool trig = digitalRead(triggerPin);
-  if (!isMoving && trig == HIGH && lastTriggerState == LOW)
+  unsigned long now = micros();
+
+  // ============================
+  // TEST MODE: force trigger HIGH
+  // (Arduino trigger logic commented out)
+  // ============================
+
+  // If we finished a move, wait 0.2s, then go again
+  if (!isMoving && waitingBetweenMoves)
   {
-    startMove();
+    if (now - testPauseStart >= TEST_PAUSE_US)
+    {
+      waitingBetweenMoves = false;
+      startMove();
+    }
   }
-  lastTriggerState = trig;
 
   // Run motor service as fast as possible
   stepMotor();
