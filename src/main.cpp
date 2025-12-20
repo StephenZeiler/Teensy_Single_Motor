@@ -20,16 +20,10 @@ const int donePin = 6;
 const int TOTAL_STEPS = 200;
 
 // --- 2× faster (half the delays) ---
-int MIN_STEP_DELAY = 16;   // was 31
-int MAX_STEP_DELAY = 308;  // was 616
-int ACCEL_STEPS    = 46;   // keep same (shape in steps stays identical)
-int DECEL_STEPS    = 15;   // keep same
-
-// --- If you literally meant 200% faster (=3× speed), use these instead ---
-// int MIN_STEP_DELAY = 10;   // 31/3 ≈ 10
-// int MAX_STEP_DELAY = 205;  // 616/3 ≈ 205
-// int ACCEL_STEPS    = 46;
-// int DECEL_STEPS    = 15;
+int MIN_STEP_DELAY = 21;   // 31 * (2/3) = 20.666 -> 21
+int MAX_STEP_DELAY = 411;  // 616 * (2/3) = 410.666 -> 411
+int ACCEL_STEPS    = 46;   // unchanged
+int DECEL_STEPS    = 15;   // unchanged
 
 // =====================
 // TEST PAUSE BETWEEN MOVES
